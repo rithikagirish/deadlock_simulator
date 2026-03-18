@@ -1,0 +1,61 @@
+{
+  "safe_state_example": {
+    "name": "Safe State Example",
+    "description": "Classic safe state scenario from OS textbooks",
+    "numProcesses": 5,
+    "numResources": 3,
+    "allocation": [
+      [0, 1, 0],
+      [2, 0, 0],
+      [3, 0, 2],
+      [2, 1, 1],
+      [0, 0, 2]
+    ],
+    "maximum": [
+      [7, 5, 3],
+      [3, 2, 2],
+      [9, 0, 2],
+      [2, 2, 2],
+      [4, 3, 3]
+    ],
+    "available": [3, 3, 2],
+    "expectedSafeSequence": [1, 3, 4, 0, 2]
+  },
+  "deadlock_example": {
+    "name": "Deadlock Example",
+    "description": "Circular wait causing deadlock",
+    "numProcesses": 4,
+    "numResources": 3,
+    "allocation": [
+      [0, 1, 0],
+      [2, 0, 0],
+      [3, 0, 3],
+      [2, 1, 1]
+    ],
+    "maximum": [
+      [7, 5, 3],
+      [3, 2, 2],
+      [9, 0, 2],
+      [2, 2, 2]
+    ],
+    "available": [0, 0, 0],
+    "expectedDeadlock": true
+  },
+  "unsafe_state_example": {
+    "name": "Unsafe State Example",
+    "description": "System in unsafe state but not yet deadlocked",
+    "numProcesses": 3,
+    "numResources": 3,
+    "allocation": [
+      [1, 2, 2],
+      [2, 0, 0],
+      [3, 0, 1]
+    ],
+    "maximum": [
+      [3, 3, 2],
+      [6, 1, 2],
+      [3, 1, 4]
+    ],
+    "available": [1, 1, 0]
+  }
+}
