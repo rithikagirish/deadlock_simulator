@@ -1,210 +1,250 @@
-// Resource Allocation Graph Visualization
+/**
+ * DeadlockOS — RAG Visualizer
+ * Fixed: canvas coordinate system uses element dimensions, not attribute px values.
+ * Fixed: DPI-aware rendering via devicePixelRatio.
+ */
 
 function drawResourceAllocationGraph(safeSequence = [], deadlockedProcesses = []) {
     const canvas = document.getElementById('ragCanvas');
     if (!canvas) return;
 
     const ctx = canvas.getContext('2d');
-    const width = canvas.width;
-    const height = canvas.height;
+    const dpr = window.devicePixelRatio || 1;
 
-    // Clear canvas
-    ctx.clearRect(0, 0, width, height);
+    // Match logical size to CSS size
+    const cssW = canvas.offsetWidth  || 800;
+    const cssH = canvas.offsetHeight || 420;
 
-    // Get current matrices
+    canvas.width  = cssW * dpr;
+    canvas.height = cssH * dpr;
+    ctx.scale(dpr, dpr);
+
+    const W = cssW;
+    const H = cssH;
+
+    // Background
+    ctx.fillStyle = '#0a0e14';
+    ctx.fillRect(0, 0, W, H);
+
+    // Draw subtle grid
+    ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let y = 0; y < H; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+
+    if (numProcesses === 0 || numResources === 0) return;
+
     const allocation = getMatrixFromInputs('allocation');
-    const maximum = getMatrixFromInputs('maximum');
+    const maximum    = getMatrixFromInputs('maximum');
 
     // Calculate need
     const need = [];
     for (let i = 0; i < numProcesses; i++) {
         const row = [];
         for (let j = 0; j < numResources; j++) {
-            row.push(maximum[i][j] - allocation[i][j]);
+            row.push(Math.max(0, maximum[i][j] - allocation[i][j]));
         }
         need.push(row);
     }
 
-    // Layout parameters
-    const processRadius = 30;
-    const resourceWidth = 40;
-    const resourceHeight = 40;
+    const pRadius  = Math.max(22, Math.min(32, Math.floor(W / (numProcesses * 3 + 4))));
+    const rSize    = Math.max(28, Math.min(40, Math.floor(W / (numResources * 4 + 4))));
+    const half     = rSize / 2;
 
-    // Calculate positions
-    const processPositions = [];
+    // Positions
+    const processPositions  = [];
     const resourcePositions = [];
 
-    // Position processes in bottom half
-    const processY = height * 0.7;
-    const processSpacing = (width - 100) / (numProcesses + 1);
+    const pY = H * 0.72;
+    const rY = H * 0.28;
 
+    const pSpacing = (W - 80) / (numProcesses + 1);
     for (let i = 0; i < numProcesses; i++) {
-        processPositions.push({
-            x: 50 + (i + 1) * processSpacing,
-            y: processY
-        });
+        processPositions.push({ x: 40 + (i + 1) * pSpacing, y: pY });
     }
 
-    // Position resources in top half
-    const resourceY = height * 0.3;
-    const resourceSpacing = (width - 100) / (numResources + 1);
-
+    const rSpacing = (W - 80) / (numResources + 1);
     for (let j = 0; j < numResources; j++) {
-        resourcePositions.push({
-            x: 50 + (j + 1) * resourceSpacing,
-            y: resourceY
-        });
+        resourcePositions.push({ x: 40 + (j + 1) * rSpacing, y: rY });
     }
 
-    // Draw allocation edges (resource -> process) - solid green
+    // ── Allocation edges (Resource → Process) ────────────
     for (let i = 0; i < numProcesses; i++) {
         for (let j = 0; j < numResources; j++) {
             if (allocation[i][j] > 0) {
-                const fromX = resourcePositions[j].x;
-                const fromY = resourcePositions[j].y + resourceHeight / 2;
-                const toX = processPositions[i].x;
-                const toY = processPositions[i].y - processRadius;
+                const fx = resourcePositions[j].x;
+                const fy = resourcePositions[j].y + half;
+                const tx = processPositions[i].x;
+                const ty = processPositions[i].y - pRadius;
 
-                // Draw arrow
-                drawArrow(ctx, fromX, fromY, toX, toY, '#10b981', false);
+                drawArrow(ctx, fx, fy, tx, ty, '#22c55e', false);
 
-                // Draw weight
-                const midX = (fromX + toX) / 2;
-                const midY = (fromY + toY) / 2;
-                ctx.fillStyle = '#10b981';
-                ctx.font = 'bold 12px monospace';
-                ctx.fillText(allocation[i][j].toString(), midX - 10, midY - 5);
+                const mx = (fx + tx) / 2;
+                const my = (fy + ty) / 2;
+                drawLabel(ctx, `${allocation[i][j]}`, mx - 12, my - 5, '#22c55e');
             }
         }
     }
 
-    // Draw request edges (process -> resource) - dashed red
+    // ── Request edges (Process → Resource) ───────────────
     for (let i = 0; i < numProcesses; i++) {
         for (let j = 0; j < numResources; j++) {
             if (need[i][j] > 0) {
-                const fromX = processPositions[i].x;
-                const fromY = processPositions[i].y - processRadius;
-                const toX = resourcePositions[j].x;
-                const toY = resourcePositions[j].y + resourceHeight / 2;
+                const fx = processPositions[i].x;
+                const fy = processPositions[i].y - pRadius;
+                const tx = resourcePositions[j].x;
+                const ty = resourcePositions[j].y + half;
 
-                // Draw dashed arrow
-                drawArrow(ctx, fromX, fromY, toX, toY, '#ef4444', true);
+                drawArrow(ctx, fx, fy, tx, ty, '#ef4444', true);
 
-                // Draw weight
-                const midX = (fromX + toX) / 2;
-                const midY = (fromY + toY) / 2;
-                ctx.fillStyle = '#ef4444';
-                ctx.font = 'bold 12px monospace';
-                ctx.fillText(need[i][j].toString(), midX + 10, midY - 5);
+                const mx = (fx + tx) / 2;
+                const my = (fy + ty) / 2;
+                drawLabel(ctx, `${need[i][j]}`, mx + 8, my - 5, '#ef4444');
             }
         }
     }
 
-    // Draw resource nodes (squares)
+    // ── Resource nodes (rectangles) ──────────────────────
     for (let j = 0; j < numResources; j++) {
-        const pos = resourcePositions[j];
+        const { x, y } = resourcePositions[j];
 
-        // Draw square
-        ctx.fillStyle = '#3b82f6';
-        ctx.fillRect(
-            pos.x - resourceWidth / 2,
-            pos.y - resourceHeight / 2,
-            resourceWidth,
-            resourceHeight
-        );
+        // Glow
+        const grd = ctx.createRadialGradient(x, y, 0, x, y, rSize);
+        grd.addColorStop(0,   'rgba(59,130,246,0.25)');
+        grd.addColorStop(1,   'rgba(59,130,246,0)');
+        ctx.fillStyle = grd;
+        ctx.fillRect(x - rSize, y - rSize, rSize * 2, rSize * 2);
 
-        // Draw border
-        ctx.strokeStyle = '#1e40af';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(
-            pos.x - resourceWidth / 2,
-            pos.y - resourceHeight / 2,
-            resourceWidth,
-            resourceHeight
-        );
-
-        // Draw label
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 16px Arial';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(`R${j}`, pos.x, pos.y);
-    }
-
-    // Draw process nodes (circles)
-    for (let i = 0; i < numProcesses; i++) {
-        const pos = processPositions[i];
-
-        // Determine color
-        let fillColor = '#8b5cf6'; // Default purple
-        let strokeColor = '#5b21b6';
-
-        if (deadlockedProcesses.includes(i)) {
-            fillColor = '#dc2626'; // Red for deadlocked
-            strokeColor = '#991b1b';
-        } else if (safeSequence.includes(i)) {
-            fillColor = '#10b981'; // Green for safe
-            strokeColor = '#047857';
-        }
-
-        // Draw circle
-        ctx.beginPath();
-        ctx.arc(pos.x, pos.y, processRadius, 0, 2 * Math.PI);
-        ctx.fillStyle = fillColor;
+        // Box
+        roundRect(ctx, x - half, y - half, rSize, rSize, 6);
+        ctx.fillStyle = 'rgba(59,130,246,0.18)';
         ctx.fill();
-
-        // Draw border
-        ctx.strokeStyle = strokeColor;
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#3b82f6';
+        ctx.lineWidth   = 2;
         ctx.stroke();
 
-        // Draw label
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 18px Arial';
-        ctx.textAlign = 'center';
+        // Label
+        ctx.fillStyle    = '#93c5fd';
+        ctx.font         = `bold ${Math.max(11, rSize * 0.38)}px 'JetBrains Mono', monospace`;
+        ctx.textAlign    = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`P${i}`, pos.x, pos.y);
+        ctx.fillText(`R${j}`, x, y);
     }
 
-    // Reset text alignment
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-}
+    // ── Process nodes (circles) ───────────────────────────
+    for (let i = 0; i < numProcesses; i++) {
+        const { x, y } = processPositions[i];
 
-function drawArrow(ctx, fromX, fromY, toX, toY, color, dashed = false) {
-    const headLength = 10;
-    const angle = Math.atan2(toY - fromY, toX - fromX);
+        let fill   = '#8b5cf6';
+        let stroke = '#7c3aed';
+        let glow   = 'rgba(139,92,246,0.3)';
 
-    // Draw line
-    ctx.beginPath();
-    ctx.moveTo(fromX, fromY);
-    ctx.lineTo(toX, toY);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
+        if (deadlockedProcesses.includes(i)) {
+            fill   = '#ef4444'; stroke = '#dc2626'; glow = 'rgba(239,68,68,0.4)';
+        } else if (safeSequence.includes(i)) {
+            fill   = '#22c55e'; stroke = '#16a34a'; glow = 'rgba(34,197,94,0.4)';
+        }
 
-    if (dashed) {
-        ctx.setLineDash([5, 5]);
-    } else {
-        ctx.setLineDash([]);
+        // Glow halo
+        const grd2 = ctx.createRadialGradient(x, y, 0, x, y, pRadius + 12);
+        grd2.addColorStop(0, glow);
+        grd2.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.beginPath();
+        ctx.arc(x, y, pRadius + 12, 0, 2 * Math.PI);
+        ctx.fillStyle = grd2;
+        ctx.fill();
+
+        // Circle
+        ctx.beginPath();
+        ctx.arc(x, y, pRadius, 0, 2 * Math.PI);
+        ctx.fillStyle   = fill + '33'; // translucent fill
+        ctx.fill();
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth   = 2.5;
+        ctx.stroke();
+
+        // Inner fill
+        ctx.beginPath();
+        ctx.arc(x, y, pRadius - 3, 0, 2 * Math.PI);
+        ctx.fillStyle = fill + '55';
+        ctx.fill();
+
+        // Label
+        ctx.fillStyle    = '#ffffff';
+        ctx.font         = `bold ${Math.max(11, pRadius * 0.52)}px 'JetBrains Mono', monospace`;
+        ctx.textAlign    = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`P${i}`, x, y);
+
+        // Safe sequence index badge
+        const seqIdx = safeSequence.indexOf(i);
+        if (seqIdx >= 0) {
+            ctx.beginPath();
+            ctx.arc(x + pRadius * 0.7, y - pRadius * 0.7, 9, 0, 2 * Math.PI);
+            ctx.fillStyle = '#22c55e';
+            ctx.fill();
+            ctx.fillStyle    = '#fff';
+            ctx.font         = 'bold 9px Inter, sans-serif';
+            ctx.textAlign    = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(seqIdx + 1, x + pRadius * 0.7, y - pRadius * 0.7);
+        }
     }
-
-    ctx.stroke();
-
-    // Draw arrowhead
-    ctx.beginPath();
-    ctx.moveTo(toX, toY);
-    ctx.lineTo(
-        toX - headLength * Math.cos(angle - Math.PI / 6),
-        toY - headLength * Math.sin(angle - Math.PI / 6)
-    );
-    ctx.lineTo(
-        toX - headLength * Math.cos(angle + Math.PI / 6),
-        toY - headLength * Math.sin(angle + Math.PI / 6)
-    );
-    ctx.lineTo(toX, toY);
-    ctx.fillStyle = color;
-    ctx.fill();
 
     // Reset
+    ctx.textAlign    = 'left';
+    ctx.textBaseline = 'alphabetic';
     ctx.setLineDash([]);
+}
+
+// ── Arrow helper ──────────────────────────────────────────
+function drawArrow(ctx, fx, fy, tx, ty, color, dashed = false) {
+    const headLen = 10;
+    const angle   = Math.atan2(ty - fy, tx - fx);
+
+    ctx.beginPath();
+    ctx.moveTo(fx, fy);
+    ctx.lineTo(tx, ty);
+    ctx.strokeStyle = color;
+    ctx.lineWidth   = dashed ? 1.5 : 2;
+    ctx.setLineDash(dashed ? [5, 4] : []);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Arrowhead
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(tx - headLen * Math.cos(angle - Math.PI / 6), ty - headLen * Math.sin(angle - Math.PI / 6));
+    ctx.lineTo(tx - headLen * Math.cos(angle + Math.PI / 6), ty - headLen * Math.sin(angle + Math.PI / 6));
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+}
+
+// ── Label helper ──────────────────────────────────────────
+function drawLabel(ctx, text, x, y, color) {
+    ctx.fillStyle    = color;
+    ctx.font         = 'bold 11px "JetBrains Mono", monospace';
+    ctx.textAlign    = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y);
+}
+
+// ── RoundRect helper ──────────────────────────────────────
+function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y,     x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r,  y + h);
+    ctx.quadraticCurveTo(x,     y + h, x, y + h - r);
+    ctx.lineTo(x,      y + r);
+    ctx.quadraticCurveTo(x,     y,     x + r, y);
+    ctx.closePath();
 }

@@ -1,99 +1,219 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="main-content">
-    <div class="tabs">
-        <button class="tab-btn active" data-tab="input">Input Configuration</button>
-        <button class="tab-btn" data-tab="results" id="resultsTab" disabled>Results & Visualization</button>
-    </div>
 
-    <!-- Input Tab -->
-    <div class="tab-content active" id="inputTab">
-        <!-- System Configuration -->
-        <div class="card">
-            <h2>System Configuration</h2>
-            <div class="config-grid">
-                <div class="form-group">
-                    <label for="numProcesses">Number of Processes</label>
-                    <input type="number" id="numProcesses" min="1" max="10" value="3">
+<!-- ═══════════════════════════════════════════════════
+     INPUT TAB PAGE
+════════════════════════════════════════════════════ -->
+<div class="tab-page active" id="page-input">
+
+    <!-- Config Row -->
+    <div class="panel-row">
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-icon blue-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <circle cx="12" cy="12" r="3"/><path d="M19.07 4.93A10 10 0 005 16.9M4.93 19.07A10 10 0 0019 7.1"/>
+                    </svg>
                 </div>
-                <div class="form-group">
-                    <label for="numResources">Number of Resource Types</label>
-                    <input type="number" id="numResources" min="1" max="10" value="3">
+                <h2 class="panel-title">System Configuration</h2>
+            </div>
+            <div class="config-row">
+                <div class="config-field">
+                    <label class="field-label" for="numProcesses">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 10-16 0"/></svg>
+                        Processes
+                    </label>
+                    <div class="number-input-wrap">
+                        <button class="num-btn" onclick="adjustValue('numProcesses', -1)">−</button>
+                        <input type="number" id="numProcesses" min="1" max="10" value="3">
+                        <button class="num-btn" onclick="adjustValue('numProcesses', 1)">+</button>
+                    </div>
+                    <span class="field-hint">1–10 processes</span>
+                </div>
+                <div class="config-divider"></div>
+                <div class="config-field">
+                    <label class="field-label" for="numResources">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 00-4 0v2M12 12v4M10 14h4"/></svg>
+                        Resource Types
+                    </label>
+                    <div class="number-input-wrap">
+                        <button class="num-btn" onclick="adjustValue('numResources', -1)">−</button>
+                        <input type="number" id="numResources" min="1" max="10" value="3">
+                        <button class="num-btn" onclick="adjustValue('numResources', 1)">+</button>
+                    </div>
+                    <span class="field-hint">1–10 resource types</span>
+                </div>
+                <div class="config-divider"></div>
+                <div class="config-field config-stats">
+                    <div class="stat-item">
+                        <span class="stat-val" id="statProcesses">3</span>
+                        <span class="stat-lbl">Processes</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-val" id="statResources">3</span>
+                        <span class="stat-lbl">Resources</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-val" id="statCells">9</span>
+                        <span class="stat-lbl">Matrix Cells</span>
+                    </div>
                 </div>
             </div>
-            <button class="btn btn-secondary" onclick="loadExample()">Load Example Scenario</button>
-        </div>
-
-        <!-- Error Display -->
-        <div id="errorDisplay" class="error-box" style="display: none;"></div>
-
-        <!-- Allocation Matrix -->
-        <div class="card">
-            <h3>Allocation Matrix</h3>
-            <div id="allocationMatrix"></div>
-        </div>
-
-        <!-- Maximum Matrix -->
-        <div class="card">
-            <h3>Maximum Demand Matrix</h3>
-            <div id="maximumMatrix"></div>
-        </div>
-
-        <!-- Available Vector -->
-        <div class="card">
-            <h3>Available Resources Vector</h3>
-            <div id="availableVector"></div>
-        </div>
-
-        <!-- Action Buttons -->
-        <div class="action-buttons">
-            <button class="btn btn-primary" onclick="runBankers()">
-                ▶ Run Banker's Algorithm
-            </button>
-            <button class="btn btn-warning" onclick="detectDeadlock()">
-                ⚠ Detect Deadlock
-            </button>
-            <button class="btn btn-secondary" onclick="resetInputs()">
-                ↻ Reset
-            </button>
         </div>
     </div>
 
-    <!-- Results Tab -->
-    <div class="tab-content" id="resultsTab">
-        <!-- State Indicator -->
-        <div id="stateIndicator" class="card"></div>
-
-        <!-- Need Matrix -->
-        <div class="card">
-            <h3>Need Matrix (Max - Allocation)</h3>
-            <div id="needMatrix"></div>
+    <!-- Matrix Panels -->
+    <div class="matrix-row">
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-icon green-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/>
+                    </svg>
+                </div>
+                <h2 class="panel-title">Allocation Matrix</h2>
+                <span class="panel-badge">Currently Held</span>
+            </div>
+            <p class="panel-desc">Resources currently allocated to each process.</p>
+            <div id="allocationMatrix" class="matrix-wrap"></div>
         </div>
 
-        <!-- RAG Visualization -->
-        <div class="card">
-            <h3>Resource Allocation Graph (RAG)</h3>
-            <canvas id="ragCanvas" width="800" height="400"></canvas>
-            <div class="legend">
-                <p>• Solid green arrows: Allocated resources (Resource → Process)</p>
-                <p>• Dashed red arrows: Requested resources (Process → Resource)</p>
-                <p>• Green circles: Processes in safe sequence</p>
-                <p>• Red circles: Deadlocked processes</p>
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-icon orange-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+                    </svg>
+                </div>
+                <h2 class="panel-title">Maximum Demand</h2>
+                <span class="panel-badge">Max Needed</span>
+            </div>
+            <p class="panel-desc">Maximum resources each process may ever request.</p>
+            <div id="maximumMatrix" class="matrix-wrap"></div>
+        </div>
+    </div>
+
+    <!-- Available Vector -->
+    <div class="panel-row">
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-icon purple-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    </svg>
+                </div>
+                <h2 class="panel-title">Available Resources Vector</h2>
+                <span class="panel-badge">Free Pool</span>
+            </div>
+            <p class="panel-desc">Number of units of each resource type currently unallocated.</p>
+            <div id="availableVector" class="vector-wrap"></div>
+        </div>
+    </div>
+
+    <!-- Action Row -->
+    <div class="action-row">
+        <button class="action-btn primary-btn" onclick="runBankers()" id="btnBankersMain">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+            </svg>
+            Run Banker's Algorithm
+        </button>
+        <button class="action-btn danger-btn" onclick="detectDeadlock()" id="btnDetectMain">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+            Detect Deadlock
+        </button>
+        <button class="action-btn ghost-btn" onclick="loadExample()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/>
+            </svg>
+            Load Example
+        </button>
+        <button class="action-btn ghost-btn" onclick="resetInputs()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/>
+            </svg>
+            Reset All
+        </button>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     RESULTS TAB PAGE
+════════════════════════════════════════════════════ -->
+<div class="tab-page" id="page-results">
+
+    <!-- State Card -->
+    <div id="stateCard" class="state-card"></div>
+
+    <!-- Two-column: Need Matrix + Summary -->
+    <div class="results-row">
+        <div class="panel flex-1">
+            <div class="panel-header">
+                <div class="panel-icon blue-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+                    </svg>
+                </div>
+                <h2 class="panel-title">Need Matrix</h2>
+                <span class="panel-badge">Max − Allocation</span>
+            </div>
+            <div id="needMatrix" class="matrix-wrap"></div>
+        </div>
+
+        <div class="panel flex-1" id="summaryPanel">
+            <div class="panel-header">
+                <div class="panel-icon green-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+                    </svg>
+                </div>
+                <h2 class="panel-title">Algorithm Summary</h2>
+            </div>
+            <div id="summaryContent" class="summary-content"></div>
+        </div>
+    </div>
+
+    <!-- RAG Panel -->
+    <div class="panel-row">
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-icon purple-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <circle cx="9" cy="18" r="5"/><circle cx="9" cy="6" r="3"/><circle cx="20" cy="13" r="3"/>
+                        <line x1="9" y1="9" x2="9" y2="13"/><line x1="14" y1="15" x2="11" y2="17"/>
+                    </svg>
+                </div>
+                <h2 class="panel-title">Resource Allocation Graph</h2>
+                <div class="rag-legend">
+                    <span class="legend-item"><i class="legend-line green-line"></i> Allocated</span>
+                    <span class="legend-item"><i class="legend-line red-dashed"></i> Requested</span>
+                    <span class="legend-item"><i class="legend-dot safe-dot-sm"></i> Safe</span>
+                    <span class="legend-item"><i class="legend-dot dead-dot-sm"></i> Deadlocked</span>
+                </div>
+            </div>
+            <div class="canvas-container">
+                <canvas id="ragCanvas"></canvas>
             </div>
         </div>
+    </div>
 
-        <!-- Execution Steps -->
-        <div class="card">
-            <h3>Step-by-Step Execution Log</h3>
+    <!-- Execution Log -->
+    <div class="panel-row">
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-icon orange-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>
+                    </svg>
+                </div>
+                <h2 class="panel-title">Step-by-Step Execution Log</h2>
+                <span class="panel-badge" id="stepCount"></span>
+            </div>
             <div id="executionSteps" class="execution-log"></div>
-        </div>
-
-        <!-- Export Button -->
-        <div class="action-buttons">
-            <button class="btn btn-secondary" onclick="exportResults()">
-                ⬇ Export Results (JSON)
-            </button>
         </div>
     </div>
 </div>
